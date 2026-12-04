@@ -36,9 +36,23 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew --no-daemon assembleDebug
-
+      - name: Build Debug APK (retry)
+        shell: bash
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            echo "Build attempt ${attempt}/3"
+            ./gradlew --no-daemon --max-workers=2 assembleDebug
+            status=$?
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((30 * attempt))
+            fi
+          done
+          exit "$status"
+          
       - name: Verify APK
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
